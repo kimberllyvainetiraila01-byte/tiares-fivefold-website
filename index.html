@@ -414,7 +414,10 @@ const skuNum = s => { const m = String(s || '').match(/(\d+)\s*$/); return m ? p
 // Some designs (for example earrings) come in colours instead of sizes. Their options are typed as colour names.
 const COLOUR_RE = /\b(red|blue|black|white|gold|golden|silver|pink|purple|green|yellow|orange|brown|cream|grey|gray|teal|maroon|navy|peach|beige|aqua|turquoise|violet|lilac|mauve|coral|mustard|olive|ivory|bronze|copper|rose|multi|multicolou?red|mixed|clear|lime|mint|burgundy|magenta|khaki|rust|honeygold)\b/i;
 const isColour = v => v !== 'One size' && COLOUR_RE.test(String(v || ''));
-const optWord = g => (g.sizes.some(s => s.size !== 'One size') && g.sizes.every(s => s.size === 'One size' || isColour(s.size))) ? 'Colour'
+// Earring cards sold by the pair (hoops, studs, drops) let the customer choose a pair.
+const PAIR_RE = /\b(hoops?|studs?|drops?)\b/i;
+const optWord = g => (g.sizes.length > 1 && g.sizes.every(s => PAIR_RE.test(s.size))) ? 'Pair'
+  : (g.sizes.some(s => s.size !== 'One size') && g.sizes.every(s => s.size === 'One size' || isColour(s.size))) ? 'Colour'
   : g.sizes.every(s => /\bstyle\b/i.test(s.size)) ? 'Style' : 'Size';
 // Options of one design can have different prices: show "From" the lowest until one is chosen.
 const priceText = g => (g.priceVaries ? 'From ' : '') + K(g.price);
