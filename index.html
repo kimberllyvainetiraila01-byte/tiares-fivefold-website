@@ -207,6 +207,11 @@ footer b{color:var(--accent-soft)}
 .pm-dots{display:flex;justify-content:center;gap:7px;padding:10px 0 4px;background:#fff}
 .pm-dots button{width:9px;height:9px;border-radius:50%;border:0;background:#d8d0c2;padding:0;cursor:pointer}
 .pm-dots button.on{background:var(--black)}
+/* small source photos: show at natural size, centred, so they stay sharp and are not stretched */
+.pm-ph.small,.pm-gal.small,.pm-slide.small{aspect-ratio:1/1;background:#eef0ea;display:flex;align-items:center;justify-content:center;overflow:hidden}
+img.pm-small{width:auto!important;height:auto!important;max-width:100%;max-height:100%;aspect-ratio:auto!important;object-fit:contain!important;background:transparent!important;animation:none!important;transform:none!important;opacity:1!important}
+.pm-card:hover .pm-ph.small{transform:none}
+.pm-ph.small img.pm-alt{display:none}
 
 /* shopping cart */
 .browse-only .cart-btn,.browse-only #policy .cards .card:first-child{display:none}
@@ -569,7 +574,7 @@ function renderGrid() {
   if (!list.length) { grid.innerHTML = '<p class="muted">No designs are in stock in this line right now.</p>'; return; }
   grid.innerHTML = list.map(({ g, i }) => `
     <div class="item pm-card" role="button" tabindex="0" onclick="openItem(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openItem(${i})}">
-      ${g.photo_url ? `<div class="pm-ph"><img src="${esc(g.photo_url)}" alt="${esc(g.design)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;ph-empty&quot;>Photo coming soon</div>'">${g.slides.length > 1 && g.slides[1].url !== g.photo_url ? `<img class="pm-alt" src="${esc(g.slides[1].url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>`
+      ${g.photo_url ? `<div class="pm-ph"><img src="${esc(g.photo_url)}" alt="${esc(g.design)}" loading="lazy" onload="pmFit(this)" onerror="this.outerHTML='<div class=&quot;ph-empty&quot;>Photo coming soon</div>'">${g.slides.length > 1 && g.slides[1].url !== g.photo_url ? `<img class="pm-alt" src="${esc(g.slides[1].url)}" alt="" loading="lazy" onload="pmFit(this)" onerror="this.remove()">` : ''}</div>`
                     : `<div class="ph-empty">Photo coming soon</div>`}
       ${g.slides.length > 1 ? `<span class="pm-badge">${g.slides.length} photos</span>` : ''}
       ${g.soldOut ? '<span class="pm-soldout">Made to order</span>' : isClear(g) ? '<span class="pm-clear">Clearance</span>' : ''}
@@ -595,6 +600,13 @@ function pmWatchCards() {
 }
 
 // ---------- Product view with size choice and WhatsApp order ----------
+// Photos that are small files (old thumbnails) show at their real size, so they stay sharp.
+function pmFit(img) {
+  if (img.naturalWidth && img.naturalWidth < 300) {
+    img.classList.add('pm-small');
+    if (img.parentElement) img.parentElement.classList.add('small');
+  }
+}
 function ensureModal() {
   if (document.getElementById('pmModal')) return;
   const wrap = document.createElement('div');
@@ -676,11 +688,11 @@ function pmRenderGallery() {
   curSlides = cur.slides.length ? cur.slides : (cur.photo_url ? [{ url: cur.photo_url, labels: [] }] : []);
   curSlide = 0;
   if (!curSlides.length) { gal.innerHTML = ''; return; }
-  if (curSlides.length === 1) { gal.innerHTML = `<img src="${esc(curSlides[0].url)}" alt="${esc(cur.design)}">`; return; }
+  if (curSlides.length === 1) { gal.innerHTML = `<img src="${esc(curSlides[0].url)}" alt="${esc(cur.design)}" onload="pmFit(this)">`; return; }
   const cap = sl => (cur.opt === 'Colour' || cur.opt === 'Style') ? `<span class="pm-cap">${esc(sl.labels.join(' / '))}</span>` : '';
   gal.innerHTML = `
     <div class="pm-track" id="pmTrack" onscroll="pmOnScroll()">
-      ${curSlides.map((sl, k) => `<div class="pm-slide"><img src="${esc(sl.url)}" alt="${esc(cur.design + ' ' + sl.labels.join(', '))}" ${k ? 'loading="lazy"' : ''}>${cap(sl)}</div>`).join('')}
+      ${curSlides.map((sl, k) => `<div class="pm-slide"><img src="${esc(sl.url)}" alt="${esc(cur.design + ' ' + sl.labels.join(', '))}" ${k ? 'loading="lazy"' : ''} onload="pmFit(this)">${cap(sl)}</div>`).join('')}
     </div>
     <button type="button" class="pm-arrow pm-prev" onclick="pmGo(curSlide - 1)" aria-label="Previous photo">&#8249;</button>
     <button type="button" class="pm-arrow pm-next" onclick="pmGo(curSlide + 1)" aria-label="Next photo">&#8250;</button>
