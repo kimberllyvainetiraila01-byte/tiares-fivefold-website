@@ -7,6 +7,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Great+Vibes&family=Jost:wght@400;500;600;700&display=swap">
 <meta name="description" content="Tiare's Five Fold Creations: tailoring, clothing and jewelry in Waigani, Port Moresby.">
+<meta name="theme-color" content="#1f1d1a">
+<meta property="og:title" content="Tiare's Five Fold Creations | Tailoring, Clothing and Jewelry">
+<meta property="og:description" content="Designs in stock, made to measure, in Waigani, Port Moresby.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="images/signature-dresses.jpg">
+<link rel="icon" href="images/logo.jpg">
 <title>Tiare's Five Fold Creations | Tailoring, Clothing and Jewelry | Port Moresby</title>
 <style>
 *{box-sizing:border-box}
@@ -399,7 +405,7 @@ const SUPABASE_URL = 'https://stuugtqvmcpyncfjkxqs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_YEpj6532K7e1rXFit9sVTw_CRhpljVx';
 const LINE_ORDER = ['Handprinted Kolo', 'Normal Kolo', 'Jewelry'];
 const LINE_LABEL = { 'Handprinted Kolo': 'Handprinted Kolos', 'Normal Kolo': 'Normal Kolos', 'Jewelry': 'Jewelry' };
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const K = n => 'K' + Number(n || 0).toLocaleString('en-PG', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 // No product line is open at first: designs show once a customer taps a line tab
 let groups = [], catLine = null;
@@ -562,7 +568,7 @@ function renderGrid() {
   const list = groups.map((g, i) => ({ g, i })).filter(o => catLine === 'all' || (catLine === 'clearance' ? isClear(o.g) : o.g.line === catLine));
   if (!list.length) { grid.innerHTML = '<p class="muted">No designs are in stock in this line right now.</p>'; return; }
   grid.innerHTML = list.map(({ g, i }) => `
-    <div class="item pm-card" onclick="openItem(${i})">
+    <div class="item pm-card" role="button" tabindex="0" onclick="openItem(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openItem(${i})}">
       ${g.photo_url ? `<div class="pm-ph"><img src="${esc(g.photo_url)}" alt="${esc(g.design)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;ph-empty&quot;>Photo coming soon</div>'">${g.slides.length > 1 && g.slides[1].url !== g.photo_url ? `<img class="pm-alt" src="${esc(g.slides[1].url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>`
                     : `<div class="ph-empty">Photo coming soon</div>`}
       ${g.slides.length > 1 ? `<span class="pm-badge">${g.slides.length} photos</span>` : ''}
@@ -596,6 +602,9 @@ function ensureModal() {
   wrap.className = 'pm-modal';
   wrap.hidden = true;
   wrap.onclick = pmClose;
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-label', 'Design details');
   wrap.innerHTML = `
     <div class="pm-sheet" onclick="event.stopPropagation()">
       <button class="pm-x" onclick="pmClose()" aria-label="Close">&times;</button>
@@ -758,7 +767,9 @@ function pmShowQty() {
 function pmUpdate() {
   const customText = document.getElementById('pmCustom').value.trim();
   let ready = false, hint = cur.soldOut
-    ? (BROWSE_ONLY ? 'This design is made to order. Type your size, then ask us on WhatsApp.' : 'This design is made to order. Type your size, then add it to your cart.')
+    ? (cur.opt === 'Size'
+        ? (BROWSE_ONLY ? 'This design is made to order. Type your size, then ask us on WhatsApp.' : 'This design is made to order. Type your size, then add it to your cart.')
+        : 'This design is sold out. WhatsApp us on 76628003 to order one made for you.')
     : 'Tap a ' + cur.opt.toLowerCase() + ' first';
   if (chosen === CUSTOM) {
     ready = customText.length > 0;
@@ -809,7 +820,7 @@ function reconcileCart() {
     }
     let g = null, sz = null;
     for (const x of groups) {
-      sz = x.sizes.find(z => optSku(x, z) === l.sku && optSize(z) === l.size);
+      sz = x.sizes.find(z => optSku(x, z) === l.sku && optSize(z) === l.size && (!l.label || z.size === l.label));
       if (sz) { g = x; break; }
     }
     if (!g || !sz || !sz.in_stock) return null;
@@ -859,7 +870,8 @@ function pmAddToCart() {
   const sz = curSizes[chosen];
   if (!cur || chosen < 0 || chosen === CUSTOM || !sz || !sz.in_stock) return;
   const cart = loadCart();
-  const line = cart.find(l => l.sku === optSku(cur, sz) && l.size === optSize(sz));
+  // Match on the option label too: two colours of one design can share a stock code and size
+  const line = cart.find(l => l.sku === optSku(cur, sz) && l.size === optSize(sz) && l.label === sz.size);
   const have = line ? line.qty : 0;
   const addQty = Math.min(qty, sz.units - have);
   const hint = document.getElementById('pmHint');
@@ -881,6 +893,9 @@ function ensureCartModal() {
   wrap.className = 'pm-modal';
   wrap.hidden = true;
   wrap.onclick = cartClose;
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-label', 'Shopping cart');
   wrap.innerHTML = `
     <div class="pm-sheet" onclick="event.stopPropagation()">
       <button class="pm-x" onclick="cartClose()" aria-label="Close">&times;</button>
@@ -1043,10 +1058,15 @@ async function trackOrder(e) {
   e.preventDefault();
   const out = document.getElementById('trackResult');
   out.textContent = 'Checking...';
-  const { data, error } = await orderSb.rpc('track_order', {
-    p_name: document.getElementById('trackName').value,
-    p_txn: document.getElementById('trackTxn').value
-  });
+  let data, error;
+  try {
+    ({ data, error } = await orderSb.rpc('track_order', {
+      p_name: document.getElementById('trackName').value,
+      p_txn: document.getElementById('trackTxn').value
+    }));
+  } catch (e) {
+    error = e;
+  }
   if (error) { out.textContent = 'Could not check right now. Please try again.'; return; }
   const r = data && data[0];
   if (!r) { out.textContent = 'No order found with that name and reference. Check your details, or WhatsApp us for help.'; return; }
@@ -1088,20 +1108,34 @@ async function cartSendWhatsApp() {
   hint.textContent = 'Saving your order...';
   // Open the window now, while the click is still allowed to open it, then point it at WhatsApp
   const w = window.open('about:blank', '_blank');
-  const { error } = await orderSb.rpc('submit_online_order', {
-    p_name: name,
-    p_bank: bank.value,
-    p_amount: amount,
-    p_txn: txn,
-    p_items: cart.map(l => ({ sku: l.sku, design: l.design, size: l.size, qty: l.qty, price: l.price, ...(l.custom ? { custom: true } : {}) })),
-    p_suggested: ymd(sug)
-  });
+  let error;
+  try {
+    ({ error } = await orderSb.rpc('submit_online_order', {
+      p_name: name,
+      p_bank: bank.value,
+      p_amount: amount,
+      p_txn: txn,
+      p_items: cart.map(l => ({ sku: l.sku, design: l.design, size: l.size, qty: l.qty, price: l.price, ...(l.custom ? { custom: true } : {}) })),
+      p_suggested: ymd(sug)
+    }));
+  } catch (e) {
+    error = e;
+  }
   if (w) w.location = waUrl; else window.location = waUrl;
   btn.disabled = false;
   hint.textContent = error
     ? 'Your order could not be saved online, but you can still send it on WhatsApp.'
     : 'Order saved. Suggested pickup: ' + pickupText(sug) + '. Please wait 30 minutes or more for your payment to be confirmed. Send the WhatsApp message to confirm with us.';
 }
+
+// Escape closes any open dialog
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const pm = document.getElementById('pmModal');
+  if (pm && !pm.hidden) pmClose();
+  const cm = document.getElementById('cartModal');
+  if (cm && !cm.hidden) cartClose();
+});
 
 updateCartCount();
 loadCatalogue();
