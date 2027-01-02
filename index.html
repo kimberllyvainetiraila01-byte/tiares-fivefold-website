@@ -110,6 +110,13 @@ h2{font-size:40px;font-weight:700;margin:0 0 12px;line-height:1.1}
 .pm-card:hover .pm-ph{transform:scale(1.04)}
 .pm-card .pm-ph{transition:transform .5s ease}
 @keyframes pmDrift{from{transform:scale(1) translate(0,0)}to{transform:scale(1.08) translate(-1.5%,-1.5%)}}
+/* AI model photos breathe: slow zoom with a light side-to-side sway */
+@keyframes pmBreathe{0%,100%{transform:scale(1.05) rotate(-1.2deg) translateY(0)}50%{transform:scale(1.1) rotate(1.2deg) translateY(-1.2%)}}
+.pm-card .pm-ph img.pm-sway{animation:pmBreathe 9s ease-in-out infinite;animation-play-state:paused}
+.pm-card.in .pm-ph img.pm-sway{animation-play-state:running}
+.pm-card .pm-ph img.pm-alt.pm-sway{animation:pmBreathe 9s ease-in-out infinite,pmFade 9s ease-in-out infinite;animation-play-state:paused}
+.pm-card.in .pm-ph img.pm-alt.pm-sway{animation-play-state:running}
+.pm-gal img.pm-sway{animation:pmBreathe 8s ease-in-out infinite}
 @keyframes pmFade{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
 .pm-gal{overflow:hidden}
 .pm-slide{overflow:hidden}
@@ -574,7 +581,7 @@ function renderGrid() {
   if (!list.length) { grid.innerHTML = '<p class="muted">No designs are in stock in this line right now.</p>'; return; }
   grid.innerHTML = list.map(({ g, i }) => `
     <div class="item pm-card" role="button" tabindex="0" onclick="openItem(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openItem(${i})}">
-      ${g.photo_url ? `<div class="pm-ph"><img src="${esc(g.photo_url)}" alt="${esc(g.design)}" loading="lazy" onload="pmFit(this)" onerror="this.outerHTML='<div class=&quot;ph-empty&quot;>Photo coming soon</div>'">${g.slides.length > 1 && g.slides[1].url !== g.photo_url ? `<img class="pm-alt" src="${esc(g.slides[1].url)}" alt="" loading="lazy" onload="pmFit(this)" onerror="this.remove()">` : ''}</div>`
+      ${g.photo_url ? `<div class="pm-ph"><img class="${pmSway(g)}" src="${esc(g.photo_url)}" alt="${esc(g.design)}" loading="lazy" onload="pmFit(this)" onerror="this.outerHTML='<div class=&quot;ph-empty&quot;>Photo coming soon</div>'">${g.slides.length > 1 && g.slides[1].url !== g.photo_url ? `<img class="pm-alt ${pmSway(g)}" src="${esc(g.slides[1].url)}" alt="" loading="lazy" onload="pmFit(this)" onerror="this.remove()">` : ''}</div>`
                     : `<div class="ph-empty">Photo coming soon</div>`}
       ${g.slides.length > 1 ? `<span class="pm-badge">${g.slides.length} photos</span>` : ''}
       ${g.soldOut ? '<span class="pm-soldout">Made to order</span>' : isClear(g) ? '<span class="pm-clear">Clearance</span>' : ''}
@@ -600,6 +607,13 @@ function pmWatchCards() {
 }
 
 // ---------- Product view with size choice and WhatsApp order ----------
+// AI model photos are the Handprinted Kolo items numbered 077 to 247.
+function pmIsModel(g) {
+  if (!g || g.line !== 'Handprinted Kolo') return false;
+  const m = /^AT-HP-.*?-(\d{3})(?:-\d+)?$/.exec(g.sku || '');
+  return !!m && Number(m[1]) >= 77 && Number(m[1]) <= 247;
+}
+function pmSway(g) { return pmIsModel(g) ? 'pm-sway' : ''; }
 // Photos that are small files (old thumbnails) show at their real size, so they stay sharp.
 function pmFit(img) {
   if (img.naturalWidth && img.naturalWidth < 300) {
@@ -688,11 +702,12 @@ function pmRenderGallery() {
   curSlides = cur.slides.length ? cur.slides : (cur.photo_url ? [{ url: cur.photo_url, labels: [] }] : []);
   curSlide = 0;
   if (!curSlides.length) { gal.innerHTML = ''; return; }
-  if (curSlides.length === 1) { gal.innerHTML = `<img src="${esc(curSlides[0].url)}" alt="${esc(cur.design)}" onload="pmFit(this)">`; return; }
+  const sway = pmSway(cur);
+  if (curSlides.length === 1) { gal.innerHTML = `<img class="${sway}" src="${esc(curSlides[0].url)}" alt="${esc(cur.design)}" onload="pmFit(this)">`; return; }
   const cap = sl => (cur.opt === 'Colour' || cur.opt === 'Style') ? `<span class="pm-cap">${esc(sl.labels.join(' / '))}</span>` : '';
   gal.innerHTML = `
     <div class="pm-track" id="pmTrack" onscroll="pmOnScroll()">
-      ${curSlides.map((sl, k) => `<div class="pm-slide"><img src="${esc(sl.url)}" alt="${esc(cur.design + ' ' + sl.labels.join(', '))}" ${k ? 'loading="lazy"' : ''} onload="pmFit(this)">${cap(sl)}</div>`).join('')}
+      ${curSlides.map((sl, k) => `<div class="pm-slide"><img class="${sway}" src="${esc(sl.url)}" alt="${esc(cur.design + ' ' + sl.labels.join(', '))}" ${k ? 'loading="lazy"' : ''} onload="pmFit(this)">${cap(sl)}</div>`).join('')}
     </div>
     <button type="button" class="pm-arrow pm-prev" onclick="pmGo(curSlide - 1)" aria-label="Previous photo">&#8249;</button>
     <button type="button" class="pm-arrow pm-next" onclick="pmGo(curSlide + 1)" aria-label="Next photo">&#8250;</button>
